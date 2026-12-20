@@ -428,7 +428,7 @@ function areaHit(it,x,y){return pip(it.rings,x,y)}
 {
 /* ---------- screens ---------- */
 const app=document.getElementById('app');
-const APP_VERSION='2';
+const APP_VERSION='3';
 let MV=null;
 const NAV={back:null};
 const geoC=()=>isDark()?'#5b9cf0':'#1e6fd9', hisC=()=>isDark()?'#ff7a6b':'#d33a2c';
@@ -625,7 +625,7 @@ function locOk(it,x,y,alts){if(it.kind==='crop'){const st=stateAt(x,y,4);return{
 function makeQ(it){
   if(it.kind==='area')return{it,type:'ident',clue:it.id.startsWith('soil')?'Which soil type is shaded on the map?':'Which crop area is shaded on the map?'};
   if(it.kind==='crop')return Math.random()<.5?{it,type:'place',clue:it.clues[0],plain:false}:{it,type:'ident',clue:'This state is the leading producer of which crop?'};
-  if(it.ch==='his'){const c=it.clues[Math.floor(Math.random()*it.clues.length)];return Math.random()<.5?{it,type:'place',clue:c,plain:true}:{it,type:'ident',clue:c}}
+  if(it.ch==='his'){const c=it.clues[Math.floor(Math.random()*it.clues.length)];return{it,type:'ident',clue:c}}
   const u=usableClues(it);
   if(u.length&&Math.random()<.6){const c=u[Math.floor(Math.random()*u.length)];return{it,type:'clue',clue:c}}
   return{it,type:'place',plain:true};
@@ -634,8 +634,9 @@ function practice(title,ids,back){
   const items=ids.map(id=>ITEMS[id]).filter(Boolean);
   const qs=shuffle(items).map(makeQ);const n=qs.length;
   let qi=-1,q=null,right=0;const mistakes=[];
-  const lvl=()=>S.lvl==='hard'?'hard':'easy';
-  const extra=`<div class="lvl" role="group" aria-label="Level"><button data-l="easy">Easy</button><button data-l="hard">Hard</button></div>`;
+  const allHis=items.length>0&&items.every(i=>i.ch==='his');
+  const lvl=()=>(allHis||(q&&q.it.ch==='his'))?'hard':S.lvl==='hard'?'hard':'easy';
+  const extra=allHis?'':`<div class="lvl" role="group" aria-label="Level"><button data-l="easy">Easy</button><button data-l="hard">Hard</button></div>`;
   const mv=mapScreen(title,'Practice',back,extra,`<div class="hbar"><div class="track"><i id="trk" style="width:0"></i></div><span class="cnt" id="cnt"></span></div>`);
   const P=$('#panel'),pill=$('#pill');
   const hintLine=document.createElement('div');hintLine.className='hintline';$('#stage').appendChild(hintLine);
@@ -666,7 +667,7 @@ function practice(title,ids,back){
       return{k:'PLACE IT',a:`Place <b>${esc(displayName(it))}</b>${it.ch==='his'?'':`<span class="mute" style="font-weight:600"> · ${esc(typeLabel(it.sub))}</span>`}`,sub:it.ch==='his'?esc(clueText(q.clue)):''};
     }
     if(q.type==='clue')return{k:'CLUE',a:esc(clueText(q.clue))};
-    if(it.kind==='pt')return{k:'IDENTIFY PLACE A',a:esc(clueText(q.clue))};
+    if(it.kind==='pt')return{k:it.ch==='his'?'WRITE THE NAME OF PLACE A':'IDENTIFY PLACE A',a:esc(clueText(q.clue))};
     return{k:'IDENTIFY',a:esc(q.clue)};
   }
   function render(){
@@ -674,12 +675,12 @@ function practice(title,ids,back){
     let h=`<div class="kicker ${it.ch==='his'?'his':'geo'}">${p.k}${it.star?' '+STAR:''}</div><div class="ask">${p.a}</div>${p.sub?`<div class="mute small">${p.sub}</div>`:''}`;
     if(q.needName){
       h+=`<div class="step">${both?'1 · ':''}${hard?'Type the name':'Pick the name'} ${q.nameDone?'<span class="ok">✓</span>':''}</div>`;
-      if(q.nameDone)h+=`<div class="fb ${q.nameRevealed?'warn':'ok'}">${q.nameRevealed?'The name is ':'✓ '}${esc(q.nameShow)}${q.spellNote?`<div class="small" style="font-weight:500">${esc(q.spellNote)}</div>`:''}</div>`;
+      if(q.nameDone)h+=`<div class="fb ${q.nameRevealed?'warn':'ok'}">${q.nameRevealed?`${q.nameWrote?`<div class="small" style="font-weight:600;color:var(--badfg)">✗ You wrote: ${esc(q.nameWrote)}</div>`:''}The correct name is `:'✓ '}${esc(q.nameShow)}${q.spellNote?`<div class="small" style="font-weight:500">${esc(q.spellNote)}</div>`:''}</div>`;
       else if(hard)h+=`<input class="tin" id="tin" placeholder="Type the name" enterkeyhint="done" autocomplete="off" autocapitalize="words" spellcheck="false" value="${esc(q.typed)}">`;
       else h+=`<div class="opts">${q.opts.map((o,i)=>`<button class="opt ${q.pick===i?'on':''} ${o.wrong?'wrong':''}" data-o="${i}" ${o.wrong?'disabled':''}>${esc(o.label)}</button>`).join('')}</div>`;
     }
     if(q.needPlace){
-      h+=`<div class="step">${both?'2 · ':''}Place it on the map ${q.placeDone?'<span class="ok">✓</span>':q.miss?`<span class="cnt">Try ${q.miss+1} of 4</span>`:''}</div>`;
+      h+=`<div class="step">${both?'2 · ':''}Place it on the map ${q.placeDone?'<span class="ok">✓</span>':q.miss?`<span class="cnt">Try ${q.miss+1} of 3</span>`:''}</div>`;
     }
     if(q.msg)h+=q.msg;
     const ready=(!q.needName||q.nameDone||(hard?q.typed.trim():q.pick!==null))&&(!q.needPlace||q.placeDone||q.pin);
@@ -696,11 +697,11 @@ function practice(title,ids,back){
     const it=q.it,hard=lvl()==='hard';let msg='';
     if(q.needName&&!q.nameDone){
       let ok=false,exact=true;
-      if(hard){const r=nameCheck(it,q.typed,poolFor(it).concat(PTS),q.alts);ok=r.ok;exact=r.exact;if(ok&&r.by&&r.by!==it){q.altBy=r.by}}
+      if(hard){q.lastTyped=q.typed.trim();const r=nameCheck(it,q.typed,poolFor(it).concat(PTS),q.alts);ok=r.ok;exact=r.exact;if(ok&&r.by&&r.by!==it){q.altBy=r.by}}
       else{const o=q.opts[q.pick];ok=o&&(o.id===it.id||q.alts.includes(o.id));if(o&&!ok)o.wrong=true}
       if(ok){q.nameDone=true;const by=q.altBy||it;q.nameShow=hard?ansName(by):q.opts[q.pick].label;if(hard&&!exact)q.spellNote=`Accepted. Correct spelling: ${ansName(by)}`}
       else{q.nameTries++;q.first=false;q.pick=null;q.typed='';
-        if(q.nameTries>=2){q.nameDone=true;q.nameRevealed=true;q.nameShow=ansName(it)}else msg+=`<div class="fb bad">✗ Not the right name. Try again.</div>`}
+        q.nameDone=true;q.nameRevealed=true;q.nameShow=ansName(it);q.nameWrote=hard?q.lastTyped:(q.opts.find(o=>o.wrong)||{}).label}
     }
     if(q.needPlace&&!q.placeDone&&q.pin){
       const[x,y]=q.pin;const r=locOk(it,x,y,q.alts);
@@ -708,14 +709,13 @@ function practice(title,ids,back){
         if(it.kind==='crop'){mv.clearStateClasses();mv.setStateClass(it.states,'tapok')}else{mv.disablePlace();mv.target(tx,ty,colorOf(it),true)}}
       else{q.miss++;q.first=false;const[tx,ty]=targetXY(it);const km=Math.hypot(tx-x,ty-y)*KM;const[dn,ar]=direction(x,y,tx,ty);
         const crop=it.kind==='crop';
-        if(q.miss>=4||(crop&&q.miss>=2)){q.placeDone=true;q.placeRevealed=true;mv.disablePlace();setPill('');
+        if(q.miss>=3){q.placeDone=true;q.placeRevealed=true;mv.disablePlace();setPill('');
           if(crop){mv.clearStateClasses();const st=stateAt(x,y,4);if(st)mv.setStateClass([st],'tapbad');mv.setStateClass(it.states,'tapok')}
           else{mv.ring(x,y);mv.line(x,y,tx,ty,'#6b7488');mv.target(tx,ty,colorOf(it),false)}
           msg+=`<div class="fb warn">Here is the right spot${crop?`: ${esc(it.states.map(sn).join(' / '))}`:''}. The grey ring is where you put it.</div>`}
         else{
           if(crop)setPill(`Not this state. Look ${dn}`,ar);
           else setPill(`${kmText(km)} — move ${dn}`,ar);
-          if(!crop&&q.miss>=2){const st=it.inState||it.state;msg+=`<div class="fb info">Hint: it is in <b>${esc(sn(st))}</b>.</div>`;if(q.miss>=3&&it.inState)mv.setStateClass([it.inState],'hl')}
           sfx.bad();
         }
       }
@@ -823,13 +823,18 @@ function runTest(title,qs,again){
     $('#sub').onclick=()=>{if(inc&&!warned){warned=true;$('#rw').innerHTML=`<div class="fb warn">${inc} answer${inc>1?'s are':' is'} not complete. Tap Submit again to finish anyway.</div>`;return}results()};
   }
   function results(){
-    let score=0;
+    score=0;
     qs.forEach(q=>{const it=q.it,pool=poolFor(it).concat(PTS);
       q.nameOk=true;q.spell=null;q.placeOk=true;q.km=null;
       if(q.type==='id'||q.needName){const r=nameCheck(it,q.ans,pool,q.alts);q.nameOk=r.ok;if(r.ok&&!r.exact)q.spell=ansName(r.by||it);if(r.ok&&r.by)q.by=r.by}
       if(q.type==='loc'){if(!q.pin){q.placeOk=false}else{const r=locOk(it,q.pin[0],q.pin[1],q.alts);q.placeOk=r.res==='ok';q.km=r.km;if(r.target)q.by=r.target}}
       q.ok=q.nameOk&&q.placeOk&&complete(q);if(q.ok)score++;record(it.id,q.ok)});
     (score===n?sfx.full:sfx.done)();
+    showResults();
+  }
+  let score=0;
+  function showResults(){
+
     const mini=q=>{const it=q.it,c=colorOf(it);let x='';
       if(it.kind==='area')x+=`<path d="${it.d}" style="fill:var(--area)"/>`;
       if(it.kind==='crop'){it.states.forEach(s=>x+=`<path d="${stateBy(s).d}" style="fill:var(--tapok);stroke:var(--ok)" stroke-width="4"/>`);if(q.pin&&!q.placeOk){const st=stateAt(q.pin[0],q.pin[1],4);if(st)x+=`<path d="${stateBy(st).d}" style="fill:var(--tapbad)"/>`}}
@@ -848,9 +853,50 @@ function runTest(title,qs,again){
     const colr={ok:'var(--okfg)',bad:'var(--badfg)',mute:'var(--mute)'};
     shell('Results',title,testMenu,`<div class="view"><div class="pad" style="display:flex;flex-direction:column;gap:12px">
       <div class="score"><div class="ring"><b>${score}</b><span>/${n}</span></div><div class="tx"><b>${score===n?'Full marks!':score>=n-1?'Well done':score>=n/2?'Good try':'Keep practising'}</b><span>${score} mark${score===1?'':'s'} out of ${n}.${score<n?' Check the ones you missed below.':''}</span></div></div>
-      ${qs.map(q=>{const it=q.it,[cl,tx]=note(q);return`<div class="rv ${q.ok?'':'wrong'}"><div class="mini">${mini(q)}</div><div class="bd"><span class="k ${it.ch==='his'?'his':'geo'}">${it.ch==='his'?'HISTORY':'GEOGRAPHY'}</span><span class="a">${esc(displayName(it))}</span><span class="small" style="color:${colr[cl]}">${esc(tx)}</span></div><span class="mk" style="color:${q.ok?'var(--okfg)':'var(--badfg)'}">${q.ok?1:0}/1</span></div>`}).join('')}
+      ${qs.map(q=>{const it=q.it,[cl,tx]=note(q);return`<button class="rv ${q.ok?'':'wrong'}" data-r="${qs.indexOf(q)}"><div class="mini">${mini(q)}</div><div class="bd"><span class="k ${it.ch==='his'?'his':'geo'}">${it.ch==='his'?'HISTORY':'GEOGRAPHY'}</span><span class="q">${esc(clueText(q.clue))}</span><span class="a">${esc(displayName(it))}</span><span class="small" style="color:${colr[cl]}">${esc(tx)}</span></div><span class="mk" style="color:${q.ok?'var(--okfg)':'var(--badfg)'}">${q.ok?1:0}/1</span></button>`}).join('')}<p class="small mute" style="text-align:center;margin:0">Tap a question to see it on the map</p>
       <div class="acts"><button class="btn ghost" id="hm">Home</button><button class="btn" id="ag">New test</button></div></div></div>`);
     $('#hm').onclick=home;$('#ag').onclick=again;
+    document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>detail(qs[+b.dataset.r],+b.dataset.r));
+  }
+  /* tap a result: show that question on the big map, zoomed in */
+  function detail(q,j){
+    const it=q.it,his=it.ch==='his';
+    const mv=mapScreen(`Question ${j+1}`,title,showResults);const P=$('#panel');
+    const t=q.by&&q.by.kind===it.kind?q.by:it;const c=colorOf(it);
+    const lines=[];const wrote=q.ans.trim();
+    const needName=q.type==='id'||q.needName;
+    if(it.kind==='pt'){
+      if(q.type==='id'){mv.marker(t.x,t.y,q.label||'A');mv.focus(t.x,t.y,520)}
+      else{
+        if(q.pin&&!q.placeOk){mv.line(q.pin[0],q.pin[1],t.x,t.y,'#d64545');mv.ring(q.pin[0],q.pin[1]);
+          const d=Math.hypot(t.x-q.pin[0],t.y-q.pin[1]);mv.focus((t.x+q.pin[0])/2,(t.y+q.pin[1])/2,Math.max(320,d*1.9))}
+        else mv.focus(t.x,t.y,420);
+        mv.target(t.x,t.y,c,q.placeOk&&!!q.pin);
+      }
+    }else if(it.kind==='crop'){
+      let bb=null;const add=r=>{bb=bb?[Math.min(bb[0],r[0]),Math.min(bb[1],r[1]),Math.max(bb[2],r[2]),Math.max(bb[3],r[3])]:r.slice()};
+      mv.setStateClass(it.states,'tapok');it.states.forEach(s=>add(stateBy(s).bb));
+      if(q.pin&&!q.placeOk){const st=stateAt(q.pin[0],q.pin[1],4);if(st&&!it.states.includes(st)){mv.setStateClass([st],'tapbad');add(stateBy(st).bb)}mv.ring(q.pin[0],q.pin[1])}
+      mv.focus((bb[0]+bb[2])/2,(bb[1]+bb[3])/2,Math.max(320,(bb[2]-bb[0])*1.6,(bb[3]-bb[1])*1.4));
+    }else{mv.setAreas([{d:it.d,fill:'var(--area)',stroke:'var(--mk)'}]);mv.reset()}
+    /* the place */
+    if(q.type==='loc'){
+      if(!q.pin)lines.push(`<div class="fb bad">✗ You did not place a dot.</div>`);
+      else if(q.placeOk)lines.push(`<div class="fb ok">✓ Dot in the right place</div>`);
+      else lines.push(`<div class="fb bad">✗ ${it.kind==='crop'?'Wrong state':'Dot in the wrong place'}${q.km?`: about ${Math.round(q.km/10)*10} km off`:''}<div class="small" style="font-weight:500">${it.kind==='crop'?'Red = the state you picked · green = the right state':'Grey ring = your dot · coloured dot = the right spot'}</div></div>`);
+    }
+    /* the name */
+    if(needName){
+      if(!wrote)lines.push(`<div class="fb bad">✗ You did not write a name.<div style="margin-top:4px;color:var(--okfg)">✓ Correct: ${esc(displayName(t))}</div></div>`);
+      else if(q.nameOk&&!q.spell)lines.push(`<div class="fb ok">✓ You wrote: ${esc(wrote)}</div>`);
+      else if(q.nameOk)lines.push(`<div class="fb ok">✓ You wrote: ${esc(wrote)}<div class="small" style="font-weight:500">Accepted. Correct spelling: ${esc(q.spell)}</div></div>`);
+      else lines.push(`<div class="fb bad">✗ You wrote: ${esc(wrote)}<div style="margin-top:4px;color:var(--okfg)">✓ Correct: ${esc(displayName(t))}</div></div>`);
+    }else lines.push(`<div class="fb info">Answer: ${esc(displayName(t))}</div>`);
+    const k=q.type==='id'?(it.kind==='pt'?`HISTORY · IDENTIFY ${q.label||''}`:'GEOGRAPHY · IDENTIFY'):'GEOGRAPHY · LOCATE AND LABEL';
+    P.innerHTML=`<div class="kicker ${his?'his':'geo'}">${k} · ${q.ok?'1':'0'}/1</div><div class="ask">${esc(clueText(q.clue))}</div>${lines.join('')}
+      <div class="acts"><button class="btn ghost" id="dp" ${j?'':'disabled'}>‹ Previous</button><button class="btn" id="dn">${j<n-1?'Next ›':'All results'}</button></div>`;
+    $('#dp').onclick=()=>{if(j)detail(qs[j-1],j-1)};
+    $('#dn').onclick=()=>{if(j<n-1)detail(qs[j+1],j+1);else showResults()};
   }
   screen();
 }
